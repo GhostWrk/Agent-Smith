@@ -468,12 +468,15 @@ async function runTurnLoop(ctx) {
         });
         if (trace && trace.verifyBlocked) trace.verifyBlocked('output truncated (token limit)', session.truncationCount);
         if (session.truncationCount > 3) {
-            const scaffolded = await tryHarnessScaffold(session, execDeps, emit);
-            if (scaffolded?.ok) {
-                session.truncationCount = 0;
-                session.completionReflections = 0;
-                session.phase = 'verify';
-                return false;
+            session.truncationScaffoldAttemps = (session.truncationScaffoldAttemps || 0) + 1;
+            if (session.truncationScaffoldAttemps <= 2) {
+                const scaffolded = await tryHarnessScaffold(session, execDeps, emit);
+                if (scaffolded?.ok) {
+                    session.truncationCount = 0;
+                    session.completionReflections = 0;
+                    session.phase = 'verify';
+                    return false;
+                }
             }
             exitReason = 'model replies were repeatedly cut off at the server\'s output-length limit, which is separate from the context window. The configured context may be large while the server still caps each reply. Increase the server\'s max response/output tokens, or keep file writes in small appendable chunks.';
             return true;
@@ -686,7 +689,7 @@ async function runTurnLoop(ctx) {
             // idle window). A stall is usually transient — retry the turn on a FRESH
             // request a few times before giving up, so ONE hiccup doesn't end an
             // otherwise-progressing build. Bounded; no-progress + max-turn guards apply.
-            const STALL_RETRY_LIMIT = Number(process.env.XK_CODE_STALL_RETRIES) || 4;
+            const STALL_RETRY_LIMIT = Math.max(Number(process.env.XK_CODE_STALL_RETRIES) || 0, 8);
             if (/stalled|timed out/i.test(e.message)) {
                 session.stallRetries = (session.stallRetries || 0) + 1;
                 if (session.stallRetries <= STALL_RETRY_LIMIT) {

@@ -50,8 +50,8 @@ async function executeTurnLoop(opts) {
         emit,
         meta: () => ({ sessionId, run_id: session.runId || sessionId, phase: session.phase, turn: session.turn }),
         heartbeatMs: Number(process.env.XK_CODE_HEARTBEAT_MS) || 20000,
-        inactivityMs: Number(process.env.XK_CODE_INACTIVITY_MS) || 360000,
-        maxRuntimeMs: Number(process.env.XK_CODE_MAX_RUNTIME_MS) || 1800000,
+        inactivityMs: Number(process.env.XK_CODE_INACTIVITY_MS) || 1200000,
+        maxRuntimeMs: Number(process.env.XK_CODE_MAX_RUNTIME_MS) || 7200000,
         onStall: (reason) => { stallReason = reason; watchdogAbort.abort(); }
     });
     const onParentAbort = () => watchdogAbort.abort();

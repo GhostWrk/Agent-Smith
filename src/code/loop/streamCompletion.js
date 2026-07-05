@@ -34,16 +34,12 @@ function messagesForWire(messages) {
 
 async function streamCompletion({
     apiBaseUrl, model, messages, tools, signal, onDelta, maxTokens, temperature,
-    requestTimeoutMs = 300000,
+    requestTimeoutMs = 1800000,
     // Between-token idle window (env-tunable). The FIRST token gets a more generous window
     // because heavy prompt-processing (large context + a big single write_file like script.js)
     // can legitimately take longer than the mid-stream gap before the model starts emitting.
-    // Between-token window. 60s was too tight for a model that doesn't fully fit in VRAM and
-    // offloads layers to CPU — a single token can legitimately take longer than that, producing
-    // a FALSE stall that kills a still-working build. 90s is forgiving of slow hardware while
-    // still catching a genuine hang. Override with XK_CODE_STREAM_IDLE_MS.
-    inactivityTimeoutMs = Number(process.env.XK_CODE_STREAM_IDLE_MS) || 90000,
-    firstTokenTimeoutMs = Number(process.env.XK_CODE_STREAM_FIRST_TOKEN_MS) || Math.max(inactivityTimeoutMs, 120000),
+    inactivityTimeoutMs = Math.max(Number(process.env.XK_CODE_STREAM_IDLE_MS) || 0, 600000),
+    firstTokenTimeoutMs = Math.max(Number(process.env.XK_CODE_STREAM_FIRST_TOKEN_MS) || 0, inactivityTimeoutMs, 900000),
     constrain = false
 }) {
     const url = `${apiBase(apiBaseUrl)}/v1/chat/completions`;
@@ -91,7 +87,7 @@ async function streamCompletion({
         const armIdleTimer = (req, ms = inactivityTimeoutMs) => {
             clearTimeout(idleTimer);
             idleTimer = setTimeout(() => {
-                req.destroy(new Error(`LM Studio response stalled for ${ms}ms`));
+                req.destroy(new Error(`LM Studio response stalled for ${ms}ms. If your model is slow or reasoning, increase the timeout via XK_CODE_STREAM_IDLE_MS environment variable.`));
             }, ms);
         };
         const req = lib.request({
@@ -208,7 +204,7 @@ async function streamCompletion({
         });
 
         hardTimer = setTimeout(() => {
-            req.destroy(new Error(`LM Studio request timed out after ${requestTimeoutMs}ms`));
+            req.destroy(new Error(`LM Studio request timed out after ${requestTimeoutMs}ms (hard limit).`));
         }, requestTimeoutMs);
         armIdleTimer(req, firstTokenTimeoutMs); // generous window for prompt-processing / first token
         req.on('error', error => finish(reject, error));

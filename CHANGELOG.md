@@ -1,5 +1,25 @@
 # Agent Smith Changelog
 
+## [47.3.0] - 2026-07-05 — Code Mode: stop false timeouts on slow local GPUs (AMD/NVIDIA) + fix the truncation retry loop
+
+Code Mode only — Agent and Chat mode unchanged; validation is not weakened. Consolidates the v47.1–v47.3 timeout work.
+
+On setups where the coder model doesn't fully fit in VRAM (AMD ROCm and NVIDIA cards offloading layers to CPU), a single token could legitimately take longer than the old idle window, so a still-working build was killed with `LM Studio response stalled for 60000ms`. Separately, a per-reply output cap could drive an infinite `Reply was cut off — retrying (3/3)…` loop.
+
+### Changed
+- **Stream timeouts** (`streamCompletion.js`): the between-token idle window and first-token/prompt-processing window are now generous by default so slow/partially-offloaded models aren't cut off mid-build — inactivity floor `600000` (10 min), first-token floor `900000` (15 min), hard request cap `1800000` (30 min). `XK_CODE_STREAM_IDLE_MS` / `XK_CODE_STREAM_FIRST_TOKEN_MS` can raise these further. The stall and hard-limit errors now name the tunable env var.
+- **Run watchdog** (`runCodeTask.js`): `XK_CODE_INACTIVITY_MS` default 6 min → 20 min (`1200000`) and `XK_CODE_MAX_RUNTIME_MS` 30 min → 120 min (`7200000`), so the overall run watchdog doesn't kill a legitimately slow (but progressing) build.
+- **Stall retries** (`turnLoop.js`): `STALL_RETRY_LIMIT` floored at 8 (was 4) — more resilient to intermittent mid-reply stalls on slow hardware.
+
+### Fixed
+- **Truncation retry loop** (`turnLoop.js`): when the model repeatedly hit the server's per-reply output-length cap, `recordTruncation` would scaffold, reset the counter to 0, immediately truncate again, and loop forever. A `truncationScaffoldAttemps` counter now caps scaffold-driven recoveries at 2; past that the run exits honestly with the "replies were repeatedly cut off at the server's output-length limit…" reason instead of spinning.
+
+### Docs
+- `docs/CODE_MODE_MODELS.md`: documents the new watchdog defaults and the `XK_CODE_STREAM_IDLE_MS` / `XK_CODE_STREAM_FIRST_TOKEN_MS` env vars.
+
+Tests: `tests/stallRetry.test.js` bounds widened for the higher retry limit. Suite 598/598, harness-security 6/6. (Pre-existing on main, unrelated to this change: harness-eval `capability-early-stop` fails identically before and after.)
+
+
 ## [46.29.0] - 2026-06-29 — Code Mode: project-type router (stop defaulting every build to a web page)
 
 Code Mode only — Agent and Chat mode unchanged; validation is not weakened.

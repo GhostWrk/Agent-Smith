@@ -63,8 +63,8 @@ test('persistent stalls give up after the retry budget (no infinite loop)', asyn
 
     await runTurnLoop(ctx);
 
-    // bounded: ~4 retries then it stops, nowhere near the 40-turn cap
+    // bounded: ~8 retries then it stops, nowhere near the 40-turn cap
     const retries = events.filter(e => e.type === 'stream_retry').length;
-    assert.ok(retries >= 1 && retries <= 5, `bounded stall retries, got ${retries}`);
-    assert.ok(calls <= 8, `must not retry forever, got ${calls} calls`);
+    assert.ok(retries >= 1 && retries <= 9, `bounded stall retries, got ${retries}`);
+    assert.ok(calls <= 12, `must not retry forever, got ${calls} calls`);
 });

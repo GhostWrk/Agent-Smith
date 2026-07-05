@@ -43,7 +43,7 @@ lms load <coder-model-id> --context-length 16384 -y   # load with a sane context
 Keep the embedding model (`text-embedding-*`, tiny) loaded for memory features — see
 [LM Studio embeddings](../README.md). Then pick the coder model in the app's model dropdown.
 
-## Tuning the run watchdog
+## Tuning the run watchdog and timeouts
 
 Code Mode emits periodic `heartbeat` events and aborts a genuinely stalled run instead of
 hanging silently. Defaults can be overridden with env vars:
@@ -51,8 +51,10 @@ hanging silently. Defaults can be overridden with env vars:
 | Env var | Default | Meaning |
 |---|---|---|
 | `XK_CODE_HEARTBEAT_MS` | `20000` | liveness/heartbeat interval |
-| `XK_CODE_INACTIVITY_MS` | `360000` | abort if no progress for this long (6 min) |
-| `XK_CODE_MAX_RUNTIME_MS` | `1800000` | hard wall-clock cap for a run (30 min) |
+| `XK_CODE_INACTIVITY_MS` | `1200000` | abort if no progress for this long (20 min) |
+| `XK_CODE_MAX_RUNTIME_MS` | `7200000` | hard wall-clock cap for a run (120 min) |
+| `XK_CODE_STREAM_IDLE_MS` | `600000` | idle window between tokens (10 min) |
+| `XK_CODE_STREAM_FIRST_TOKEN_MS` | `900000` | window for first token/prompt processing (15 min) |
 | `XK_EMBED_MODEL` | _(auto)_ | force a specific LM Studio embedding model id |
 | `XK_SMOKE_JSDOM` | _(off)_ | opt into jsdom smoke verification (default: VM engine) |
 
