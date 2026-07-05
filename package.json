@@ -88,8 +88,10 @@
       "category": "Utility",
       "executableName": "agent-smith",
       "desktop": {
-        "Name": "Agent Smith",
-        "StartupWMClass": "agent-smith"
+        "entry": {
+          "Name": "Agent Smith",
+          "StartupWMClass": "agent-smith"
+        }
       }
     },
     "mac": {
