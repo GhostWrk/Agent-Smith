@@ -48,3 +48,19 @@ test('sseHub removes client on close', () => {
     res.emit('close');
     assert.equal(hub.clientCount(), 0);
 });
+
+test('sseHub keeps clients that apply backpressure and waits for drain', () => {
+    const hub = createSseHub();
+    const res = mockRes();
+    let ended = false;
+    res.write = (c) => { res.chunks.push(String(c)); return !String(c).startsWith('event: code-event'); };
+    res.end = () => { ended = true; };
+    hub.addClient(res);
+    hub.broadcast('code-event', { type: 'turn_start', turn: 1 });
+    // Client should remain connected (backpressure != broken connection)
+    assert.equal(hub.clientCount(), 1);
+    assert.equal(ended, false);
+    // Simulate drain — client should still be connected
+    res.emit('drain');
+    assert.equal(hub.clientCount(), 1);
+});

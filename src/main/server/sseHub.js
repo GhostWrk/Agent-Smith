@@ -43,7 +43,15 @@ function createSseHub() {
         const frame = `event: ${channel}\ndata: ${data}\n\n`;
         for (const res of clients) {
             try {
-                res.write(frame);
+                const ok = res.write(frame);
+                if (ok === false) {
+                    // Backpressure: wait for drain instead of disconnecting the client.
+                    // Track in-flight state so we don't queue multiple drains for one client.
+                    if (!res._draining) {
+                        res._draining = true;
+                        res.once('drain', () => { res._draining = false; });
+                    }
+                }
             } catch (e) {
                 clients.delete(res);
             }
